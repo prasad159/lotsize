@@ -1,0 +1,21 @@
+name: Build LotSize
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and package (unsigned; xtool signs it later)
+        run: |
+          mkdir -p Payload/LotSize.app
+          xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -parse-as-library -O App.swift -o Payload/LotSize.app/LotSize
+          cp Info.plist index.html Payload/LotSize.app/
+          sips -z 180 180 icon.png --out 'Payload/LotSize.app/AppIcon60x60@3x.png'
+          zip -r LotSize.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LotSize
+          path: LotSize.ipa
