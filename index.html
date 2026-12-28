@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BTC and Gold Lot Size, Step by Step</title>
+<style>
+  /* Light is the default. Dark follows the phone setting. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f3f5f8;
+    --panel: #ffffff;
+    --panel-2: #eaeff5;
+    --line: #d5dce6;
+    --text: #16202c;
+    --muted: #586678;
+    --buy: #0b8a72;
+    --sell: #c4412c;
+    --accent: #a85f00;
+    --accent-bg: #f2b84b;
+    --on-accent: #1a1405;
+    --bad: #c0392b;
+    --radius: 12px;
+    --font: system-ui, -apple-system, Roboto, "Segoe UI", Roboto, Arial, sans-serif;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e141b; --panel: #151d27; --panel-2: #1b2531; --line: #263345;
+      --text: #e6ebf1; --muted: #8b98aa; --buy: #3fb8a0; --sell: #e8725f;
+      --accent: #f2b84b; --bad: #ff8a7a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e141b; --panel: #151d27; --panel-2: #1b2531; --line: #263345;
+    --text: #e6ebf1; --muted: #8b98aa; --buy: #3fb8a0; --sell: #e8725f;
+    --accent: #f2b84b; --bad: #ff8a7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    padding: 16px 14px 0;
+  }
+
+  /* header and progress */
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .ctx {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; display: none;
+  }
+  .ctx.show { display: inline-block; }
+  .ctx span { color: var(--muted); margin-left: 6px; }
+
+  .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0 6px; }
+  .dot { background: none; border: 0; padding: 9px 0; cursor: pointer; }
+  .dot::before { content: ""; display: block; height: 5px; border-radius: 3px; background: var(--line); }
+  .dot.done::before { background: var(--muted); }
+  .dot.cur::before { background: var(--accent); }
+  .dot:disabled { cursor: default; }
+  .stepname { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .stepname b { color: var(--text); font-weight: 600; }
+
+  /* slider */
+  .viewport { overflow: hidden; transition: height .25s ease; margin: 0 -4px; }
+  .track { display: flex; align-items: flex-start; transition: transform .3s ease; }
+  .slide { flex: 0 0 100%; min-width: 0; padding: 4px; transition: visibility 0s linear .3s; }
+  .slide:not(.off) { transition-delay: 0s; }
+  .slide.off { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) {
+    .viewport, .track, .slide { transition: none; }
+  }
+
+  h2 { font-size: 22px; font-weight: 600; margin: 4px 0 4px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  label, .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field { margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    font: inherit;
+    font-size: 16px;
+  }
+  input[type="number"] { -webkit-appearance: none; appearance: none; margin: 0; }
+  input.xl { font-size: 24px; font-weight: 600; padding: 14px 12px; }
+  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button {
+    background: var(--bg); color: var(--muted); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 10px; font-weight: 600; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"].buy     { background: rgba(63,184,160,.15); color: var(--buy);  border-color: var(--buy); }
+  .seg button[aria-pressed="true"].sell    { background: rgba(232,114,95,.15); color: var(--sell); border-color: var(--sell); }
+  .seg button[aria-pressed="true"].neutral { background: var(--panel-2); color: var(--text); border-color: var(--muted); }
+
+  .check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); margin: 0 0 14px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  /* step 1 tiles */
+  .tiles { display: grid; gap: 12px; }
+  .tile {
+    text-align: left; background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 16px;
+    cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+  }
+  .tile:hover { border-color: var(--muted); }
+  .tile.last { border-color: var(--accent); }
+  .t-title { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .t-tag { color: var(--muted); font-size: 13px; }
+  .t-spec { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  .t-last { color: var(--accent); font-size: 13.5px; min-height: 1.4em; }
+
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 14px; cursor: pointer; font-weight: 500;
+  }
+  .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+  .live { margin-top: 14px; padding: 12px 14px; background: var(--panel-2); border-radius: 10px; font-size: 14px; }
+  .live .k { color: var(--muted); }
+  .live strong { font-weight: 600; }
+
+  /* result */
+  .summary { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  .result { background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; }
+  .big-label { color: var(--muted); font-size: 13px; }
+  .bigrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .big { font-size: 64px; font-weight: 700; line-height: 1.1; color: var(--accent); letter-spacing: -0.02em; }
+  .big small { font-size: 18px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
+  .copy {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer;
+  }
+  .copy:hover { border-color: var(--muted); }
+  .contracts { color: var(--muted); font-size: 13.5px; min-height: 1.4em; }
+
+  .stats { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .stats li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .stats li span:first-child { color: var(--muted); }
+  .stats li span:last-child { font-weight: 500; text-align: right; }
+  .loss { color: var(--bad); }
+  .win  { color: var(--buy); }
+
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; display: none; }
+  .msg.show { display: block; }
+  .msg.err  { background: rgba(255,138,122,.12); color: var(--bad); border: 1px solid rgba(255,138,122,.35); }
+  .msg.warn { background: rgba(242,184,75,.12); color: var(--accent); border: 1px solid rgba(242,184,75,.35); }
+
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 4px 0; }
+  details[open] summary { margin-bottom: 10px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  tbody.ladder tr { cursor: pointer; }
+  tbody.ladder tr.cur td { background: rgba(242,184,75,.08); }
+  tbody.ladder tr.cur td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .hist td:first-child { font-weight: 600; }
+  .note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+
+  /* nav */
+  .nav {
+    position: sticky; bottom: 0; margin-top: auto;
+    display: none; grid-template-columns: 1fr 2fr; gap: 10px;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to top, var(--bg) 72%, transparent);
+  }
+  .nav.show { display: grid; }
+  .nav button { padding: 14px; border-radius: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); }
+  .nav .ghost { background: var(--panel); color: var(--text); }
+  .nav .primary { background: var(--accent-bg); color: var(--on-accent); border-color: var(--accent-bg); }
+  .nav .primary:hover { filter: brightness(1.05); }
+  .spacer { height: 24px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>Lot size calculator</h1>
+    <button type="button" class="ctx" id="ctx" aria-label="Change market"></button>
+  </div>
+
+  <div class="progress" id="progress">
+    <button type="button" class="dot" data-step="0" aria-label="Step 1, market"></button>
+    <button type="button" class="dot" data-step="1" aria-label="Step 2, direction and entry"></button>
+    <button type="button" class="dot" data-step="2" aria-label="Step 3, stop-loss"></button>
+    <button type="button" class="dot" data-step="3" aria-label="Step 4, risk"></button>
+    <button type="button" class="dot" data-step="4" aria-label="Step 5, your qty"></button>
+  </div>
+  <p class="stepname" id="stepName" aria-live="polite"></p>
+
+  <div class="viewport" id="vp">
+    <div class="track" id="track">
+
+      <!-- STEP 1: MARKET -->
+      <section class="slide" data-step="0">
+        <h2>Which market?</h2>
+        <p class="lead">Pick one. You can come back and switch any time.</p>
+        <div class="tiles">
+          <button type="button" class="tile" data-k="btc">
+            <span class="t-title">Bitcoin</span>
+            <span class="t-tag">BTCUSD</span>
+            <span class="t-spec">1 lot = 0.001 BTC. Fee 0.059% per side with GST.</span>
+            <span class="t-last" id="last-btc"></span>
+          </button>
+          <button type="button" class="tile" data-k="xau">
+            <span class="t-title">Gold</span>
+            <span class="t-tag">XAUTUSD</span>
+            <span class="t-spec">1 lot = 0.001 oz. Fee 0.0118% per side with GST.</span>
+            <span class="t-last" id="last-xau"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 2: DIRECTION + ENTRY -->
+      <section class="slide" data-step="1">
+        <h2>Direction and entry</h2>
+        <p class="lead">Are you buying or selling, and at what price?</p>
+        <div class="panel">
+          <div class="field">
+            <span class="lbl">Direction</span>
+            <div class="seg" id="sideSeg">
+              <button type="button" class="buy" data-side="buy" aria-pressed="false">Buy (long)</button>
+              <button type="button" class="sell" data-side="sell" aria-pressed="false">Sell (short)</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="entry">Entry price (USD)</label>
+            <input type="number" id="entry" class="xl" inputmode="decimal" step="any">
+          </div>
+        </div>
+        <div class="msg err" id="err1"></div>
+      </section>
+
+      <!-- STEP 3: STOP LOSS -->
+      <section class="slide" data-step="2">
+        <h2>Stop-loss</h2>
+        <p class="lead">How many points away is your stop-loss?</p>
+        <div class="panel">
+          <div class="field">
+            <label for="pts">Stop-loss in points</label>
+            <input type="number" id="pts" class="xl" inputmode="decimal" step="any">
+            <div class="chips" id="chips"></div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="slp">or type the stop-loss price</label>
+            <input type="number" id="slp" inputmode="decimal" step="any">
+            <p class="hint">Change either box and the other updates.</p>
+          </div>
+        </div>
+        <div class="live" id="slLive"></div>
+        <div class="msg err" id="err2"></div>
+      </section>
+
+      <!-- STEP 4: RISK -->
+      <section class="slide" data-step="3">
+        <h2>Risk</h2>
+        <p class="lead">How much can you lose if the stop-loss hits?</p>
+        <div class="panel">
+          <div class="field">
+            <div class="seg" id="riskSeg">
+              <button type="button" class="neutral" data-risk="amount" aria-pressed="true">Fixed amount</button>
+              <button type="button" class="neutral" data-risk="percent" aria-pressed="false">% of balance</button>
+            </div>
+          </div>
+          <div id="riskAmountBox" class="row">
+            <div class="field">
+              <label for="riskAmt">Max loss</label>
+              <input type="number" id="riskAmt" class="xl" inputmode="decimal" step="any">
+            </div>
+            <div class="field">
+              <label for="riskCur">Currency</label>
+              <select id="riskCur" style="padding:19px 12px;">
+                <option value="USD">USD ($)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+          </div>
+          <div id="riskPctBox" class="row" style="display:none;">
+            <div class="field">
+              <label for="balance">Balance (USD)</label>
+              <input type="number" id="balance" inputmode="decimal" step="any">
+            </div>
+            <div class="field">
+              <label for="riskPct">Risk per trade (%)</label>
+              <input type="number" id="riskPct" inputmode="decimal" step="any">
+            </div>
+          </div>
+          <div class="field">
+            <label for="rr">Target (reward : risk)</label>
+            <select id="rr">
+              <option value="1">1 : 1</option>
+              <option value="1.5">1 : 1.5</option>
+              <option value="2">1 : 2</option>
+              <option value="3">1 : 3</option>
+              <option value="0">No target</option>
+            </select>
+          </div>
+          <label class="check" style="margin-bottom:0;"><input type="checkbox" id="useFees"> Include fees and GST in the loss (recommended)</label>
+        </div>
+        <div class="live" id="riskLive"></div>
+        <div class="msg err" id="err3"></div>
+
+        <details>
+          <summary id="setSummary">Contract, fee and leverage settings</summary>
+          <div class="panel">
+            <div class="row">
+              <div class="field"><label for="cs" id="csLabel">Per 1 lot</label><input type="number" id="cs" inputmode="decimal" step="any"></div>
+              <div class="field"><label for="fee">Fee per side (%)</label><input type="number" id="fee" inputmode="decimal" step="any"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label for="ps">USD move per 1 point</label><input type="number" id="ps" inputmode="decimal" step="any"></div>
+              <div class="field"><label for="lev">Leverage (x)</label><input type="number" id="lev" inputmode="decimal" step="any"></div>
+            </div>
+            <div class="row">
+              <div class="field" style="margin-bottom:0;"><label for="gst">GST on fees (%)</label><input type="number" id="gst" inputmode="decimal" step="any"></div>
+              <div class="field" style="margin-bottom:0;"><label for="usdinr">USD to INR</label><input type="number" id="usdinr" inputmode="decimal" step="any"></div>
+            </div>
+            <p class="hint">Worked out from your order history. If you count gold in 0.1 steps, set USD move per 1 point to 0.1.</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- STEP 5: RESULT -->
+      <section class="slide" data-step="4">
+        <h2>Your qty</h2>
+        <p class="summary" id="rSummary"></p>
+        <div class="result">
+          <div class="big-label">Put this in Qty (Lot)</div>
+          <div class="bigrow">
+            <div class="big"><span id="rLots">0</span><small>lots</small></div>
+            <button type="button" class="copy" id="copyBtn">Copy</button>
+          </div>
+          <div class="contracts" id="rEq"></div>
+        </div>
+        <div class="msg err" id="err4"></div>
+        <div class="msg warn" id="warn4"></div>
+
+        <ul class="stats">
+          <li><span>Stop-loss price</span><span id="oSl">-</span></li>
+          <li><span>Loss if SL hits (with fees)</span><span class="loss" id="oLoss">-</span></li>
+          <li><span>Target price</span><span id="oTp">-</span></li>
+          <li><span>Profit at target (after fees)</span><span class="win" id="oProfit">-</span></li>
+          <li><span>Fees for the round trip</span><span id="oFee">-</span></li>
+          <li><span>Position value</span><span id="oNot">-</span></li>
+          <li><span>Margin needed</span><span id="oMar">-</span></li>
+          <li><span>Profit or loss per 1 point</span><span id="oPer">-</span></li>
+        </ul>
+
+        <details>
+          <summary>Lots for other stop-losses (tap a row to use it)</summary>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>SL pts</th><th>SL price</th><th>Lots</th><th>Loss</th></tr></thead>
+              <tbody class="ladder" id="ladder"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="hist">
+          <summary>What your order history shows</summary>
+          <p class="note" style="margin-top:0;margin-bottom:10px;">From your Delta export, 12 Aug to 27 Oct 2026. The qty changed from trade to trade, so the loss changed too.</p>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Contract</th><th>Qty used</th><th>Loss per losing trade</th><th>Median SL</th><th>Fees paid</th><th>Net</th></tr></thead>
+              <tbody>
+                <tr><td>BTCUSD</td><td>20 to 100</td><td>$1.50 to $26.48</td><td>121 pts</td><td>$51.62</td><td class="loss">-$88.27</td></tr>
+                <tr><td>XAUTUSD</td><td>1 to 1,000</td><td>$0.90 to $7.80</td><td>8 pts</td><td>$5.22</td><td class="loss">-$30.49</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">On BTC the fee is about 95 points on a round trip, so a tight BTC stop-loss can be mostly fees. On Gold it is about 1 point.</p>
+        </details>
+
+        <p class="note">Lots are rounded down so your loss never goes above your risk. Market orders can slip past your stop in fast moves, so keep a small buffer. This is a position-size tool, not trading advice.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <nav class="nav" id="nav">
+    <button type="button" class="ghost" id="backBtn">Back</button>
+    <button type="button" class="primary" id="nextBtn">Next</button>
+  </nav>
+  <div class="spacer" id="spacer"></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  var CFG = {
+    btc: { name: 'BTCUSD',  title: 'Bitcoin', unit: 'BTC', dec: 1, chips: [50, 100, 150, 200, 300, 500],
+           def: { side: 'sell', entry: '80300', pts: '150', cs: '0.001', fee: '0.05', ps: '1', lev: '50' } },
+    xau: { name: 'XAUTUSD', title: 'Gold',    unit: 'oz',  dec: 2, chips: [4, 6, 8, 10, 15, 20],
+           def: { side: 'buy',  entry: '4368',  pts: '8',   cs: '0.001', fee: '0.01', ps: '1', lev: '50' } }
+  };
+  var KEYS = ['btc', 'xau'];
+  var F = ['entry', 'pts', 'cs', 'fee', 'ps', 'lev'];
+  var SH = ['riskAmt', 'riskCur', 'balance', 'riskPct', 'rr', 'usdinr', 'gst'];
+  var STORE = 'btc_gold_wizard_v1';
+  var NAMES = ['Market', 'Direction and entry', 'Stop-loss', 'Risk', 'Your qty'];
+
+  var store = {};
+  KEYS.forEach(function (k) { store[k] = JSON.parse(JSON.stringify(CFG[k].def)); });
+  var shared = { risk: 'amount', riskAmt: '8', riskCur: 'USD', balance: '500', riskPct: '2', rr: '2', usdinr: '88', gst: '18', useFees: true };
+  var cur = 'btc';
+  var step = 0, maxStep = 0;
+
+  var vp = $('vp'), track = $('track');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+
+  function num(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
+  function fmt(n, d) { if (d === undefined) d = 2; return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function usd(n, d) { return '$' + fmt(n, d === undefined ? 2 : d); }
+  function trim(n, d) { return String(parseFloat(n.toFixed(d))); }
+
+  /* ---------- storage ---------- */
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify({ store: store, shared: shared, cur: cur })); } catch (e) { /* ignore */ }
+  }
+  function load() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { o = null; }
+    if (!o) return;
+    KEYS.forEach(function (k) {
+      if (o.store && o.store[k]) F.concat(['side']).forEach(function (f) { if (o.store[k][f] !== undefined) store[k][f] = o.store[k][f]; });
+    });
+    if (o.shared) Object.keys(shared).forEach(function (f) { if (o.shared[f] !== undefined) shared[f] = o.shared[f]; });
+    if (o.cur === 'btc' || o.cur === 'xau') cur = o.cur;
+  }
+
+  /* ---------- fill the form from the store ---------- */
+  function populate() {
+    F.forEach(function (f) { $(f).value = store[cur][f]; });
+    SH.forEach(function (f) { $(f).value = shared[f]; });
+    $('useFees').checked = !!shared.useFees;
+    $('csLabel').textContent = CFG[cur].unit + ' per 1 lot';
+    $('setSummary').textContent = 'Settings for ' + CFG[cur].title + ': lot size, fee, leverage';
+    ptsToPrice();
+    buildChips();
+    applyRiskMode();
+  }
+
+  function buildChips() {
+    $('chips').innerHTML = CFG[cur].chips.map(function (p) {
+      return '<button type="button" class="chip" data-pts="' + p + '" aria-pressed="false">' + p + ' pts</button>';
+    }).join('');
+    markChips();
+  }
+  function markChips() {
+    var p = num('pts');
+    document.querySelectorAll('#chips .chip').forEach(function (c) {
+      c.setAttribute('aria-pressed', parseFloat(c.getAttribute('data-pts')) === p ? 'true' : 'false');
+    });
+  }
+
+  /* ---------- maths ---------- */
+  function feeRate() {
+    if (!shared.useFees) return 0;
+    var f = num('fee'), g = num('gst');
+    return (isFinite(f) ? f : 0) / 100 * (1 + (isFinite(g) ? g : 0) / 100);
+  }
+  function readInst() {
+    return { side: store[cur].side, entry: num('entry'), cs: num('cs'), ps: num('ps'), lev: num('lev'), rate: feeRate() };
+  }
+  function riskUsd() {
+    if (shared.risk === 'percent') return num('balance') * num('riskPct') / 100;
+    var a = num('riskAmt');
+    return shared.riskCur === 'INR' ? a / num('usdinr') : a;
+  }
+  function sizeFor(i, pts, risk) {
+    var d = pts * i.ps;
+    var exit = i.side === 'buy' ? i.entry - d : i.entry + d;
+    var per = d * i.cs + i.cs * (i.entry + exit) * i.rate;
+    return { d: d, exit: exit, per: per, lots: Math.floor(risk / per + 1e-9) };
+  }
+  function inr(v) {
+    var r = num('usdinr');
+    return (isFinite(r) && r > 0) ? ' (₹' + fmt(v * r, 0) + ')' : '';
+  }
+
+  function ptsToPrice() {
+    var i = readInst(), p = num('pts');
+    if (isFinite(i.entry) && isFinite(p) && isFinite(i.ps)) {
+      var d = p * i.ps;
+      $('slp').value = +(i.side === 'buy' ? i.entry - d : i.entry + d).toFixed(2);
+    } else { $('slp').value = ''; }
+  }
+  function priceToPts() {
+    var i = readInst(), s = num('slp');
+    if (!isFinite(i.entry) || !isFinite(s) || !(i.ps > 0)) return;
+    var d = i.side === 'buy' ? i.entry - s : s - i.entry;
+    $('pts').value = +(d / i.ps).toFixed(2);
+    store[cur].pts = $('pts').value;
+  }
+
+  /* ---------- validation per step ---------- */
+  function errFor(s) {
+    var i = readInst(), pts = num('pts'), risk = riskUsd();
+    if (s === 1) {
+      if (!(i.entry > 0)) return 'Enter your entry price.';
+      if (!(i.cs > 0) || !(i.ps > 0)) return 'Lot size and point value must be above 0. Check the settings in the Risk step.';
+    }
+    if (s === 2) {
+      if (!(pts > 0)) return 'Enter a stop-loss above 0 points. For a ' + (i.side === 'buy' ? 'buy' : 'sell') + ', the stop-loss price sits ' + (i.side === 'buy' ? 'below' : 'above') + ' your entry.';
+      if (i.side === 'buy' && pts * i.ps >= i.entry) return 'The stop-loss is larger than the entry price.';
+    }
+    if (s === 3) {
+      if (shared.risk === 'amount' && shared.riskCur === 'INR' && !(num('usdinr') > 0)) return 'Enter the USD to INR rate in the settings below.';
+      if (!(risk > 0)) return 'Enter how much you are willing to lose.';
+    }
+    return '';
+  }
+  function showErr(id, t) {
+    var el = $(id);
+    if (t) { el.textContent = t; el.classList.add('show'); } else { el.textContent = ''; el.classList.remove('show'); }
+  }
+  function clearErrs() { ['err1', 'err2', 'err3'].forEach(function (id) { showErr(id, ''); }); }
+
+  /* ---------- result ---------- */
+  function renderResult() {
+    var c = CFG[cur], i = readInst(), pts = num('pts'), risk = riskUsd(), rr = parseFloat(shared.rr);
+    showErr('err4', ''); showErr('warn4', '');
+    var ids = ['oSl', 'oLoss', 'oTp', 'oProfit', 'oFee', 'oNot', 'oMar', 'oPer'];
+    var blank = function () {
+      $('rLots').textContent = '0'; $('rEq').textContent = '';
+      ids.forEach(function (x) { $(x).textContent = '-'; });
+      $('ladder').innerHTML = '';
+    };
+
+    $('rSummary').textContent = c.title + ' (' + c.name + '): ' + (i.side === 'buy' ? 'Buy' : 'Sell') + ' at ' +
+      (isFinite(i.entry) ? fmt(i.entry, c.dec) : '-') + ', stop-loss ' + (isFinite(pts) ? fmt(pts, pts % 1 ? 1 : 0) : '-') + ' points.';
+
+    var e = errFor(1) || errFor(2) || errFor(3);
+    if (e) { blank(); showErr('err4', e + ' Go back and fix it.'); return; }
+
+    var r = sizeFor(i, pts, risk);
+    var qty = r.lots * i.cs, loss = r.lots * r.per, notional = qty * i.entry;
+    var margin = i.lev > 0 ? notional / i.lev : NaN;
+
+    $('rLots').textContent = fmt(r.lots, 0);
+    $('rEq').textContent = r.lots > 0 ? '= ' + trim(qty, 4) + ' ' + c.unit : '';
+    $('oSl').textContent = usd(r.exit, c.dec);
+    $('oLoss').textContent = r.lots > 0 ? '-' + usd(loss) + inr(loss) : '-';
+    $('oNot').textContent = usd(notional);
+    $('oMar').textContent = isFinite(margin) ? usd(margin) : '-';
+    $('oPer').textContent = r.lots > 0 ? usd(qty * i.ps, 3) : '-';
+
+    var feeUsd = qty * (i.entry + r.exit) * i.rate;
+    var feePts = (i.entry + r.exit) * i.rate / i.ps;
+    $('oFee').textContent = r.lots > 0 ? usd(feeUsd) + '  (about ' + fmt(feePts, feePts < 10 ? 1 : 0) + ' pts)' : '-';
+
+    if (rr > 0 && r.lots > 0) {
+      var tpD = r.d * rr, tpP = i.side === 'buy' ? i.entry + tpD : i.entry - tpD;
+      var gross = qty * tpD, fees = qty * (i.entry + tpP) * i.rate;
+      $('oTp').textContent = usd(tpP, c.dec) + '  (' + fmt(pts * rr, 0) + ' pts)';
+      $('oProfit').textContent = '+' + usd(gross - fees) + inr(gross - fees);
+    } else { $('oTp').textContent = '-'; $('oProfit').textContent = '-'; }
+
+    if (r.lots < 1) {
+      showErr('warn4', '');
+      $('warn4').textContent = 'Even 1 lot loses ' + usd(r.per, 4) + ' at this stop-loss, which is more than your risk of ' + usd(risk) + '. Use a tighter stop-loss or raise the risk.';
+      $('warn4').classList.add('show');
+    } else if (feePts > pts * 0.5) {
+      $('warn4').textContent = 'Round-trip fees are about ' + fmt(feePts, 0) + ' points, more than half of your ' + fmt(pts, 0) + ' point stop-loss. A wider stop-loss wastes less on fees.';
+      $('warn4').classList.add('show');
+    } else if (shared.risk === 'percent' && isFinite(margin) && margin > num('balance')) {
+      $('warn4').textContent = 'Margin needed is more than your balance. Lower the risk, raise leverage, or tighten the stop-loss.';
+      $('warn4').classList.add('show');
+    }
+
+    var set = c.chips.slice();
+    if (set.indexOf(pts) === -1) set.push(pts);
+    set.sort(function (a, b) { return a - b; });
+    var html = '';
+    set.forEach(function (p) {
+      if (i.side === 'buy' && p * i.ps >= i.entry) return;
+      var x = sizeFor(i, p, risk);
+      html += '<tr data-pts="' + p + '"' + (p === pts ? ' class="cur"' : '') + '>' +
+        '<td>' + fmt(p, p % 1 ? 1 : 0) + '</td><td>' + fmt(x.exit, c.dec) + '</td>' +
+        '<td><strong>' + fmt(x.lots, 0) + '</strong></td>' +
+        '<td>' + (x.lots > 0 ? '-' + usd(x.lots * x.per) : '-') + '</td></tr>';
+    });
+    $('ladder').innerHTML = html;
+  }
+
+  /* ---------- live texts ---------- */
+  function renderLive() {
+    var c = CFG[cur], i = readInst(), pts = num('pts'), risk = riskUsd();
+    if (isFinite(i.entry) && pts > 0 && i.ps > 0) {
+      var d = pts * i.ps, p = i.side === 'buy' ? i.entry - d : i.entry + d;
+      $('slLive').innerHTML = '<span class="k">Stop-loss price:</span> <strong>' + usd(p, c.dec) + '</strong> <span class="k">(' + (i.side === 'buy' ? 'below' : 'above') + ' your entry)</span>';
+    } else { $('slLive').innerHTML = '<span class="k">Enter the stop-loss to see its price.</span>'; }
+
+    if (risk > 0) {
+      $('riskLive').innerHTML = '<span class="k">You will risk:</span> <strong>' + usd(risk) + '</strong>' + inr(risk) + '<span class="k"> per trade' + (shared.useFees ? ', fees included' : ', fees not included') + '</span>';
+    } else { $('riskLive').innerHTML = '<span class="k">Enter your risk to continue.</span>'; }
+
+    KEYS.forEach(function (k) {
+      var s = store[k];
+      var e = parseFloat(s.entry), p = parseFloat(s.pts);
+      $('last-' + k).textContent = (isFinite(e) && isFinite(p)) ? 'Last: ' + (s.side === 'buy' ? 'Buy' : 'Sell') + ' at ' + fmt(e, CFG[k].dec) + ', SL ' + fmt(p, p % 1 ? 1 : 0) + ' pts' : '';
+    });
+    document.querySelectorAll('.tile').forEach(function (t) { t.classList.toggle('last', t.getAttribute('data-k') === cur); });
+
+    document.querySelectorAll('#sideSeg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-side') === store[cur].side ? 'true' : 'false');
+    });
+    markChips();
+  }
+
+  /* ---------- slider ---------- */
+  function fit() { var s = slides[step]; if (s) vp.style.height = s.offsetHeight + 'px'; }
+
+  function renderStep() {
+    track.style.transform = 'translateX(' + (-step * 100) + '%)';
+    slides.forEach(function (s, idx) {
+      var off = idx !== step;
+      s.classList.toggle('off', off);
+      s.setAttribute('aria-hidden', off ? 'true' : 'false');
+      if ('inert' in s) s.inert = off;
+    });
+    document.querySelectorAll('.dot').forEach(function (d, idx) {
+      d.classList.toggle('cur', idx === step);
+      d.classList.toggle('done', idx < step || (idx > step && idx <= maxStep));
+      d.disabled = idx > maxStep;
+    });
+    $('stepName').innerHTML = 'Step ' + (step + 1) + ' of 5: <b>' + NAMES[step] + '</b>';
+
+    var ctx = $('ctx');
+    if (step > 0) { ctx.innerHTML = CFG[cur].title + '<span>Change</span>'; ctx.classList.add('show'); }
+    else ctx.classList.remove('show');
+
+    var nav = $('nav');
+    nav.classList.toggle('show', step > 0);
+    $('spacer').style.display = step > 0 ? 'none' : '';
+    if (step === 3) $('nextBtn').textContent = 'Show my lots';
+    else if (step === 4) $('nextBtn').textContent = 'New trade';
+    else $('nextBtn').textContent = 'Next';
+    $('backBtn').textContent = 'Back';
+
+    if (step === 4) renderResult();
+    renderLive();
+    fit();
+  }
+
+  function setStep(n) {
+    step = Math.max(0, Math.min(4, n));
+    if (step > maxStep) maxStep = step;
+    clearErrs();
+    renderStep();
+    window.scrollTo(0, 0);
+  }
+
+  function goTo(n) {
+    if (n > step) {
+      for (var s = step; s < n; s++) {
+        var e = errFor(s); // step 0 has nothing to check; steps 1 to 3 each have their own check
+        if (e) { if (s !== step) setStep(s); showErr('err' + s, e); fit(); return false; }
+      }
+    }
+    setStep(n);
+    return true;
+  }
+
+  function next() {
+    if (step === 4) { setStep(0); return; }
+    goTo(step + 1);
+  }
+  function back() { if (step > 0) setStep(step - 1); }
+
+  /* ---------- refresh on any edit ---------- */
+  function update() {
+    clearErrs();
+    renderLive();
+    if (step === 4) renderResult();
+    fit();
+    save();
+  }
+
+  /* ---------- events ---------- */
+  document.querySelectorAll('.tile').forEach(function (t) {
+    t.addEventListener('click', function () {
+      cur = t.getAttribute('data-k');
+      populate(); save();
+      if (maxStep < 1) maxStep = 1;
+      setStep(1);
+    });
+  });
+
+  F.forEach(function (f) {
+    $(f).addEventListener('input', function () {
+      store[cur][f] = $(f).value;
+      if (f === 'entry' || f === 'pts' || f === 'ps') ptsToPrice();
+      update();
+    });
+  });
+  $('slp').addEventListener('input', function () { priceToPts(); update(); });
+
+  document.querySelectorAll('#sideSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { store[cur].side = b.getAttribute('data-side'); ptsToPrice(); update(); });
+  });
+
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.chip') : null;
+    if (!b) return;
+    $('pts').value = b.getAttribute('data-pts'); store[cur].pts = $('pts').value;
+    ptsToPrice(); update();
+  });
+
+  $('ladder').addEventListener('click', function (e) {
+    var tr = e.target.closest ? e.target.closest('tr') : null;
+    if (!tr || !tr.getAttribute('data-pts')) return;
+    $('pts').value = tr.getAttribute('data-pts'); store[cur].pts = $('pts').value;
+    ptsToPrice(); update();
+  });
+
+  SH.forEach(function (id) {
+    var h = function () { shared[id] = $(id).value; update(); };
+    $(id).addEventListener('input', h);
+    $(id).addEventListener('change', h);
+  });
+  $('useFees').addEventListener('change', function () { shared.useFees = $('useFees').checked; update(); });
+
+  function applyRiskMode() {
+    document.querySelectorAll('#riskSeg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-risk') === shared.risk ? 'true' : 'false');
+    });
+    $('riskAmountBox').style.display = shared.risk === 'amount' ? '' : 'none';
+    $('riskPctBox').style.display = shared.risk === 'percent' ? '' : 'none';
+  }
+  document.querySelectorAll('#riskSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { shared.risk = b.getAttribute('data-risk'); applyRiskMode(); update(); });
+  });
+
+  $('nextBtn').addEventListener('click', next);
+  $('backBtn').addEventListener('click', back);
+  $('ctx').addEventListener('click', function () { setStep(0); });
+  document.querySelectorAll('.dot').forEach(function (d) {
+    d.addEventListener('click', function () { goTo(parseInt(d.getAttribute('data-step'), 10)); });
+  });
+
+  // Enter key moves to the next step from a number box
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'number' && step > 0 && step < 4) {
+      e.preventDefault(); next();
+    }
+  });
+
+  // swipe left for next, right for back
+  var sx = 0, sy = 0, swipeOk = false;
+  vp.addEventListener('touchstart', function (e) {
+    var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+    swipeOk = !(e.target.closest && e.target.closest('.tbl-wrap, input, select'));
+  }, { passive: true });
+  vp.addEventListener('touchend', function (e) {
+    if (!swipeOk) return;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) {
+      if (dx < 0) { if (step < 4) next(); } else back();
+    }
+  }, { passive: true });
+
+  $('copyBtn').addEventListener('click', function () {
+    var text = $('rLots').textContent.replace(/,/g, '');
+    var btn = $('copyBtn');
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1200); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta); done();
+      } catch (err) { /* ignore */ }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    } catch (err) { fallback(); }
+  });
+
+  // keep the slider height right when content changes size
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function () { fit(); });
+    slides.forEach(function (s) { ro.observe(s); });
+  }
+  window.addEventListener('resize', fit);
+
+  window.lotBack = function () { if (step > 0) { back(); return true; } return false; };
+
+  /* ---------- start ---------- */
+  load();
+  populate();
+  renderStep();
+})();
+</script>
+</body>
+</html>
